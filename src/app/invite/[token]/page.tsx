@@ -8,6 +8,7 @@ import { Card, Notice, Skeleton, buttonClass } from "@/components/ui";
 import { getProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { hashInviteToken, rememberWorkspace } from "@/lib/workspace-session";
+import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "You're invited", robots: { index: false } };
 
@@ -77,9 +78,9 @@ async function Invite({
       {profile ? (
         <>
           <form action={acceptInvite.bind(null, token)}>
-            <button type="submit" className={buttonClass({ size: "lg", full: true })}>
+            <SubmitButton className={buttonClass({ size: "lg", full: true })}>
               Join {invite.workspace_name}
-            </button>
+            </SubmitButton>
           </form>
           <p className="mt-4 text-center text-sm text-muted">Signed in as {profile.email}</p>
         </>

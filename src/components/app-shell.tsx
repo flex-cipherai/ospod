@@ -4,7 +4,9 @@ import { OspodLogo } from "@/components/logo";
 import { Skeleton } from "@/components/ui";
 import { getProfile, getWorkspace, getWorkspaces, firstName } from "@/lib/auth";
 import { switchWorkspace } from "@/app/app/workspace-actions";
+import { signOut } from "@/app/auth/actions";
 import { NavLink } from "@/components/nav-link";
+import { SubmitButton } from "@/components/submit-button";
 
 type NavItem = { href: string; label: string; icon: ReactNode; soon?: string };
 
@@ -75,9 +77,9 @@ async function AccountBlock({ area }: { area: "app" | "admin" }) {
                 </option>
               ))}
             </select>
-            <button type="submit" className="rounded-lg bg-ink px-3 text-xs font-semibold text-white hover:bg-ink-hover">
+            <SubmitButton className="rounded-lg bg-ink px-3 text-xs font-semibold text-white hover:bg-ink-hover">
               Switch
-            </button>
+            </SubmitButton>
           </div>
         </form>
       )}
@@ -107,10 +109,10 @@ async function AccountBlock({ area }: { area: "app" | "admin" }) {
           <p className="truncate text-sm font-semibold">{profile.full_name || firstName(profile)}</p>
           <p className="truncate text-xs text-muted">{area === "admin" ? "Super admin" : workspace?.name}</p>
         </div>
-        <form action="/auth/signout" method="post">
-          <button type="submit" className="rounded-lg px-2 py-1 text-xs font-semibold text-slate hover:bg-canvas hover:text-ink">
+        <form action={signOut}>
+          <SubmitButton className="rounded-lg px-2 py-1 text-xs font-semibold text-slate hover:bg-canvas hover:text-ink">
             Sign out
-          </button>
+          </SubmitButton>
         </form>
       </div>
     </div>

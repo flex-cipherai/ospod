@@ -3,6 +3,7 @@ import { Card, Notice, buttonClass } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { youtubeConfigured } from "@/lib/youtube";
 import { disconnectYouTube, updateYouTubeSettings } from "./youtube-actions";
+import { SubmitButton } from "@/components/submit-button";
 
 const messages: Record<string, { tone: "success" | "error" | "gold"; text: string }> = {
   connected: { tone: "success", text: "YouTube channel connected." },
@@ -76,9 +77,9 @@ export async function YouTubeCard({
             <span className="block text-sm text-muted">Scheduled episodes go live on YouTube at the same time.</span>
           </span>
         </label>
-        <button type="submit" className={buttonClass({ variant: "secondary", size: "sm" })}>
+        <SubmitButton className={buttonClass({ variant: "secondary", size: "sm" })}>
           Save YouTube settings
-        </button>
+        </SubmitButton>
       </form>
 
       {channel ? (
@@ -95,9 +96,9 @@ export async function YouTubeCard({
           </div>
           {canAdmin && (
             <form action={disconnectYouTube.bind(null, showId, channel.id)}>
-              <button type="submit" className={buttonClass({ variant: "ghost", size: "sm", className: "text-danger" })}>
+              <SubmitButton className={buttonClass({ variant: "ghost", size: "sm", className: "text-danger" })}>
                 Disconnect
-              </button>
+              </SubmitButton>
             </form>
           )}
         </div>

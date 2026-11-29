@@ -11,6 +11,7 @@ import { leaveWorkspace } from "../../workspace-actions";
 import { changeRole, removeMember, revokeInvite } from "./actions";
 import { ROLE_HELP } from "@/lib/roles";
 import { InviteForm } from "./invite-form";
+import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -105,14 +106,14 @@ async function Team() {
                         <option value="editor">Editor</option>
                         <option value="viewer">Viewer</option>
                       </select>
-                      <button type="submit" className={buttonClass({ variant: "secondary", size: "sm" })}>
+                      <SubmitButton className={buttonClass({ variant: "secondary", size: "sm" })}>
                         Save
-                      </button>
+                      </SubmitButton>
                     </form>
                     <form action={removeMember.bind(null, m.user_id)}>
-                      <button type="submit" className={buttonClass({ variant: "ghost", size: "sm", className: "text-danger" })}>
+                      <SubmitButton className={buttonClass({ variant: "ghost", size: "sm", className: "text-danger" })}>
                         Remove
-                      </button>
+                      </SubmitButton>
                     </form>
                   </>
                 ) : (
@@ -120,9 +121,9 @@ async function Team() {
                 )}
                 {isMe && m.role !== "owner" && (
                   <form action={leaveWorkspace.bind(null, workspace.id)}>
-                    <button type="submit" className={buttonClass({ variant: "ghost", size: "sm", className: "text-danger" })}>
+                    <SubmitButton className={buttonClass({ variant: "ghost", size: "sm", className: "text-danger" })}>
                       Leave workspace
-                    </button>
+                    </SubmitButton>
                   </form>
                 )}
               </li>
@@ -144,9 +145,9 @@ async function Team() {
                   </p>
                 </div>
                 <form action={revokeInvite.bind(null, i.id)}>
-                  <button type="submit" className={buttonClass({ variant: "ghost", size: "sm", className: "text-danger" })}>
+                  <SubmitButton className={buttonClass({ variant: "ghost", size: "sm", className: "text-danger" })}>
                     Cancel invite
-                  </button>
+                  </SubmitButton>
                 </form>
               </li>
             ))}

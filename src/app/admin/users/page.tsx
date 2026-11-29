@@ -7,6 +7,7 @@ import { Badge, Card, Notice, Skeleton, buttonClass, inputClass } from "@/compon
 import { requireSuperAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { planById, formatNumber } from "@/lib/plans";
+import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -66,7 +67,7 @@ async function UsersTable({ searchParams }: { searchParams: PageProps<"/admin/us
           <label htmlFor="q" className="sr-only">Search by name or email</label>
           <input id="q" name="q" defaultValue={q} placeholder="Search by name or email" className={`${inputClass} pl-11`} />
         </div>
-        <button type="submit" className={buttonClass()}>Search</button>
+        <SubmitButton className={buttonClass()}>Search</SubmitButton>
         {q && <Link href="/admin/users" className={buttonClass({ variant: "ghost" })}>Clear</Link>}
         <p className="ml-auto text-sm text-muted">{formatNumber(total)} {total === 1 ? "user" : "users"}</p>
       </form>

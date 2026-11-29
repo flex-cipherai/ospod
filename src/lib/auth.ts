@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { PlanId } from "@/lib/plans";
 
@@ -28,6 +29,8 @@ export type Workspace = {
  * only from components inside a <Suspense> boundary, Server Actions or Route Handlers.
  */
 export const getProfile = cache(async (): Promise<Profile | null> => {
+  // Signed-in data is always request-time; this also keeps clock reads after it out of prerendering.
+  await connection();
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;

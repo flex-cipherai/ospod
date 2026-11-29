@@ -4,11 +4,12 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
-import { Card, Label, Notice, Skeleton, buttonClass, inputClass } from "@/components/ui";
+import { Card, Skeleton } from "@/components/ui";
 import { requireWorkspace, roleAtLeast } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { FEED_HOST } from "@/lib/env";
-import { deleteShow, updateShow } from "../../actions";
+import { updateShow } from "../../actions";
+import { DeleteShow } from "./delete-show";
 import { ArtworkUploader } from "../../artwork-uploader";
 import { ShowForm, type ShowValues } from "../../show-form";
 import { YouTubeCard } from "./youtube-card";
@@ -111,22 +112,7 @@ async function Settings({
               Removes the show and all its episodes from Ospod. This can't be undone.
               {show.status === "draft" && " Nothing changes on your current host."}
             </p>
-            {query.delete === "mismatch" && (
-              <Notice tone="error" className="mb-4">
-                The name you typed didn't match, so nothing was deleted.
-              </Notice>
-            )}
-            <form action={deleteShow.bind(null, show.id)} className="flex flex-wrap items-end gap-3">
-              <div className="min-w-[260px] flex-1">
-                <Label htmlFor="confirm">
-                  Type <span className="font-bold">{show.title}</span> to confirm
-                </Label>
-                <input id="confirm" name="confirm" autoComplete="off" required className={inputClass} />
-              </div>
-              <button type="submit" className={buttonClass({ variant: "danger" })}>
-                Delete show
-              </button>
-            </form>
+            <DeleteShow showId={show.id} title={show.title} />
           </Card>
         )}
       </div>

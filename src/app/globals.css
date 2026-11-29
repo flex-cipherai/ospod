@@ -54,6 +54,32 @@
   }
 }
 
+/* Page-loading bar (components/navigation-progress.tsx). */
+@keyframes ospod-nav {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+/* Every button visibly reacts when pressed. */
+@layer base {
+  button:not(:disabled),
+  [role="button"] {
+    transition-property: color, background-color, border-color, box-shadow, transform;
+    transition-duration: 150ms;
+  }
+  button:not(:disabled):active,
+  a[class*="rounded"]:active {
+    transform: scale(0.97);
+  }
+  button[aria-busy="true"] {
+    cursor: progress;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

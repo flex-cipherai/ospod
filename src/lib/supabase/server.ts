@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { supabaseConfig } from "@/lib/env";
 
 export class SupabaseNotConfiguredError extends Error {
@@ -11,7 +12,8 @@ export class SupabaseNotConfiguredError extends Error {
 
 /** Supabase client for Server Components, Server Actions and Route Handlers, acting as the signed-in user. */
 export async function createClient() {
-  // Read cookies first: it marks the caller as request-time, so it is never prerendered at build time.
+  // Request-time only: anything rendered after this (including code that reads the clock) is never prerendered.
+  await connection();
   const cookieStore = await cookies();
   const config = supabaseConfig();
   if (!config) throw new SupabaseNotConfiguredError();

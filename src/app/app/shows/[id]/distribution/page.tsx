@@ -11,6 +11,7 @@ import { feedUrl, feedsOnPermanentDomain } from "@/lib/feeds/urls";
 import { PLATFORMS, showProblems, type ReadinessShow } from "@/lib/publishing";
 import { setPlatformStatus } from "./actions";
 import { CopyButton } from "./copy-button";
+import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Distribution" };
 
@@ -169,9 +170,9 @@ async function Distribution({ params }: { params: PageProps<"/app/shows/[id]/dis
                             placeholder={`Link to your show on ${p.name} (optional)`}
                             className={`${inputClass} h-10 max-w-sm text-sm`}
                           />
-                          <button type="submit" className={buttonClass({ variant: "secondary", size: "sm" })}>
+                          <SubmitButton className={buttonClass({ variant: "secondary", size: "sm" })}>
                             Save
-                          </button>
+                          </SubmitButton>
                         </form>
                       )}
                     </div>

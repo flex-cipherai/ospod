@@ -10,6 +10,7 @@ import { parseFeed, FeedParseError, type ParsedShow } from "@/lib/feeds/parse";
 import { feedFromApplePodcastsUrl, searchPodcasts, type DirectoryResult } from "@/lib/feeds/search";
 import { CATEGORIES, FEED_SLUG_PATTERN, LANGUAGES, slugify } from "@/lib/podcast-meta";
 import { maskEmail } from "@/lib/mask";
+import { deleteObjects, r2Config } from "@/lib/media/r2";
 import { sendOwnershipCode } from "./[id]/move/actions";
 
 type SupabaseError = { code?: string; message: string; hint?: string | null } | null;
@@ -377,15 +378,29 @@ export async function setShowArtwork(showId: string, path: string): Promise<{ ok
   return { ok: true };
 }
 
-export async function deleteShow(showId: string, form: FormData): Promise<void> {
-  await requireWorkspace("admin");
+const sameName = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Deletes a show, its episodes and their stored files. The typed name must match (ignoring case and spacing). */
+export async function deleteShow(showId: string, typedName: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const workspace = await requireWorkspace("admin");
   const supabase = await createClient();
-  const { data: show } = await supabase.from("shows").select("title").eq("id", showId).maybeSingle();
-  if (!show) redirect("/app/shows");
-  if ((form.get("confirm") as string | null)?.trim() !== show.title) {
-    redirect(`/app/shows/${showId}/settings?delete=mismatch`);
+  const { data: show } = await supabase.from("shows").select("title").eq("id", showId).eq("workspace_id", workspace.id).maybeSingle();
+  if (!show) return { ok: false, message: "We couldn't find that show. It may already be deleted." };
+  if (!sameName(typedName, show.title)) return { ok: false, message: "The name you typed doesn't match the show's name." };
+
+  // Note the stored files first: they're removed once the show is gone.
+  const { data: files } = await supabase.from("episodes").select("original_key, audio_key").eq("show_id", showId);
+
+  const { error } = await supabase.from("shows").delete().eq("id", showId);
+  if (error) {
+    console.error("deleteShow", error);
+    return { ok: false, message: "We couldn't delete the show. Please try again." };
   }
-  await supabase.from("shows").delete().eq("id", showId);
+
+  if (r2Config() && files?.length) {
+    const keys = files.flatMap((f) => [f.original_key, f.audio_key]).filter((k): k is string => !!k);
+    for (let i = 0; i < keys.length; i += 1000) await deleteObjects(keys.slice(i, i + 1000));
+  }
   revalidatePath("/app", "layout");
-  redirect("/app/shows?deleted=1");
+  return { ok: true };
 }

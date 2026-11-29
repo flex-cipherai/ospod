@@ -18,6 +18,7 @@ import { YouTubeStatus } from "./youtube-status";
 import { youtubeVideoState } from "@/lib/youtube-upload";
 import { episodeProblems, isLiveNow, showProblems, type ReadinessShow } from "@/lib/publishing";
 import { feedUrl } from "@/lib/feeds/urls";
+import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Episode" };
 
@@ -138,9 +139,9 @@ async function EpisodeContent({
               <p className="font-semibold text-gold-ink">This is taking longer than usual to start.</p>
               {canEdit && (
                 <form action={retryProcessing.bind(null, episode.id)} className="mt-3">
-                  <button type="submit" className={buttonClass({ variant: "secondary", size: "sm" })}>
+                  <SubmitButton className={buttonClass({ variant: "secondary", size: "sm" })}>
                     <RotateCcw size={16} aria-hidden="true" /> Try again
-                  </button>
+                  </SubmitButton>
                 </form>
               )}
             </div>
@@ -154,9 +155,9 @@ async function EpisodeContent({
           <p className="mt-1 text-[15px] text-slate">{episode.processing_error ?? "Something went wrong."}</p>
           {canEdit && (
             <form action={retryProcessing.bind(null, episode.id)} className="mt-4">
-              <button type="submit" className={buttonClass({ variant: "secondary" })}>
+              <SubmitButton className={buttonClass({ variant: "secondary" })}>
                 <RotateCcw size={16} aria-hidden="true" /> Try again
-              </button>
+              </SubmitButton>
             </form>
           )}
         </Card>
@@ -268,9 +269,9 @@ async function EpisodeContent({
                   </summary>
                   <form action={deleteEpisode.bind(null, episode.id)} className="mt-3 rounded-xl bg-danger-soft p-4">
                     <p className="mb-3 text-sm text-danger">This can't be undone.</p>
-                    <button type="submit" className={buttonClass({ variant: "danger", size: "sm" })}>
+                    <SubmitButton className={buttonClass({ variant: "danger", size: "sm" })}>
                       Yes, delete it
-                    </button>
+                    </SubmitButton>
                   </form>
                 </details>
               </Card>
