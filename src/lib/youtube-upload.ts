@@ -1,7 +1,7 @@
 import "server-only";
 import { tasks } from "@trigger.dev/sdk";
 import type { createClient } from "@/lib/supabase/server";
-import { accessTokenFrom, createUploadSession, youtubeTitle, YouTubeError } from "@/lib/youtube";
+import { accessTokenFrom, createUploadSession, videoState, youtubeTitle, YouTubeError } from "@/lib/youtube";
 import { plainFromNotes } from "@/lib/feeds/markdown";
 import { clock } from "@/lib/podcast-meta";
 import { feedUrl } from "@/lib/feeds/urls";
@@ -65,11 +65,25 @@ export async function startYouTubeUpload(supabase: Supabase, episodeId: string):
       publishAt: ep.status === "scheduled" ? ep.published_at : null,
     });
 
-    await supabase.from("episodes").update({ youtube_status: "uploading", youtube_error: null }).eq("id", episodeId);
+    await supabase
+      .from("episodes")
+      .update({ youtube_status: "uploading", youtube_error: null, youtube_progress: 0, youtube_privacy: ep.shows.youtube_privacy, youtube_video_id: null })
+      .eq("id", episodeId);
     await tasks.trigger<typeof uploadToYouTube>("youtube-upload", { episodeId, sessionUrl }, { idempotencyKey: `yt-${episodeId}-${Date.now()}` });
     return { ok: true };
   } catch (e) {
     console.error("startYouTubeUpload", e);
     return await fail(e instanceof YouTubeError ? e.message : "The YouTube upload couldn't start. Try again.");
+  }
+}
+
+/** The video's current state on YouTube, for the episode page. Null if it can't be checked (e.g. viewer role). */
+export async function youtubeVideoState(supabase: Supabase, connectionId: string, videoId: string) {
+  try {
+    const { data: refresh, error } = await supabase.rpc("youtube_refresh_token", { p_connection: connectionId });
+    if (error || !refresh) return null;
+    return await videoState(await accessTokenFrom(refresh as string), videoId);
+  } catch {
+    return null;
   }
 }

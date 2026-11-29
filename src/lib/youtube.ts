@@ -90,8 +90,9 @@ export async function createUploadSession(
   video: { title: string; description: string; tags: string[]; privacy: "public" | "unlisted" | "private"; publishAt: string | null },
 ): Promise<string> {
   const status: Record<string, unknown> = { selfDeclaredMadeForKids: false, privacyStatus: video.privacy };
-  // YouTube publishes scheduled videos itself: they must be private until then.
-  if (video.publishAt && new Date(video.publishAt).getTime() > Date.now() + 60_000) {
+  // YouTube publishes scheduled videos itself, as Public: they must be private until then. Only used for
+  // Public shows, since YouTube would otherwise make an Unlisted or Private video public at release time.
+  if (video.privacy === "public" && video.publishAt && new Date(video.publishAt).getTime() > Date.now() + 60_000) {
     status.privacyStatus = "private";
     status.publishAt = new Date(video.publishAt).toISOString();
   }
@@ -116,6 +117,25 @@ export async function createUploadSession(
     throw new YouTubeError(`YouTube didn't accept the upload (${res.status}).`);
   }
   return location;
+}
+
+export type VideoState = {
+  privacy: "public" | "unlisted" | "private";
+  /** "uploaded" while YouTube processes it, "processed" when it's watchable. */
+  upload: string;
+  scheduledFor: string | null;
+};
+
+/** What YouTube currently says about a video: who can watch it, and whether it's finished processing. */
+export async function videoState(accessToken: string, videoId: string): Promise<VideoState | null> {
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status&id=${encodeURIComponent(videoId)}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) return null;
+  const item = ((await res.json()) as { items?: { status: { privacyStatus: VideoState["privacy"]; uploadStatus: string; publishAt?: string } }[] }).items?.[0];
+  if (!item) return null;
+  return { privacy: item.status.privacyStatus, upload: item.status.uploadStatus, scheduledFor: item.status.publishAt ?? null };
 }
 
 /** YouTube titles: up to 100 characters, no angle brackets. */

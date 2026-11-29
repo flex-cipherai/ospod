@@ -8,7 +8,7 @@ import { createReadStream, createWriteStream } from "node:fs";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { AbortTaskRunError, logger, task } from "@trigger.dev/sdk";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -53,6 +53,10 @@ export const uploadToYouTube = task({
       .single();
     if (!ep) throw new AbortTaskRunError("Episode not found");
     const artwork = (ep.shows as unknown as { artwork_url: string | null }).artwork_url;
+    const setProgress = async (pct: number) => {
+      await db.from("episodes").update({ youtube_progress: pct }).eq("id", episodeId);
+    };
+    await setProgress(2);
 
     const dir = await mkdtemp(path.join(tmpdir(), "ospod-yt-"));
     try {
@@ -95,10 +99,30 @@ export const uploadToYouTube = task({
 
       const { size } = await stat(videoFile);
       logger.info("Uploading to YouTube", { size });
+      await setProgress(10);
+
+      // Count bytes as they go out and report progress (10% for preparing, 10-99% for sending).
+      let sent = 0;
+      let reported = 10;
+      let lastWrite = Date.now();
+      const counter = new Transform({
+        transform(chunk: Buffer, _enc, done) {
+          sent += chunk.length;
+          const pct = Math.min(99, 10 + Math.floor((sent / size) * 89));
+          if (pct >= reported + 5 && Date.now() - lastWrite > 2000) {
+            reported = pct;
+            lastWrite = Date.now();
+            void setProgress(pct);
+          }
+          done(null, chunk);
+        },
+      });
+      const stream = createReadStream(videoFile).pipe(counter);
+
       const res = await fetch(sessionUrl, {
         method: "PUT",
         headers: { "Content-Length": String(size), "Content-Type": "video/*" },
-        body: Readable.toWeb(createReadStream(videoFile)) as unknown as BodyInit,
+        body: Readable.toWeb(stream) as unknown as BodyInit,
         // Node needs this to stream a request body.
         duplex: "half",
       } as RequestInit & { duplex: "half" });
@@ -109,7 +133,7 @@ export const uploadToYouTube = task({
 
       await db
         .from("episodes")
-        .update({ youtube_status: "live", youtube_video_id: videoId, youtube_error: null, youtube_uploaded_at: new Date().toISOString() })
+        .update({ youtube_status: "live", youtube_video_id: videoId, youtube_error: null, youtube_progress: 100, youtube_uploaded_at: new Date().toISOString() })
         .eq("id", episodeId);
       return { videoId };
     } finally {

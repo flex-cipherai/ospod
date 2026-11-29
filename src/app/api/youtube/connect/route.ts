@@ -8,7 +8,7 @@ import { siteUrl } from "@/lib/env";
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
   const showId = request.nextUrl.searchParams.get("show") ?? "";
-  const back = (q: string) => NextResponse.redirect(new URL(`/app/shows/${showId}/settings?youtube=${q}`, origin));
+  const back = (q: string) => NextResponse.redirect(new URL(`/app/shows/${showId}/settings?youtube=${q}#youtube`, origin));
 
   const [profile, workspace] = await Promise.all([getProfile(), getWorkspace()]);
   if (!profile || !workspace) return NextResponse.redirect(new URL("/login", origin));

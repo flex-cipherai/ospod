@@ -15,6 +15,7 @@ import { MediaTranscript } from "./media-transcript";
 import { ProcessingStatus } from "./processing-status";
 import { PublishPanel } from "./publish-panel";
 import { YouTubeStatus } from "./youtube-status";
+import { youtubeVideoState } from "@/lib/youtube-upload";
 import { episodeProblems, isLiveNow, showProblems, type ReadinessShow } from "@/lib/publishing";
 import { feedUrl } from "@/lib/feeds/urls";
 
@@ -43,10 +44,18 @@ type Episode = {
   updated_at: string;
   imported: boolean;
   source_media_url: string | null;
-  shows: ReadinessShow & { workspace_id: string; feed_slug: string; feed_live_at: string | null; youtube_connection_id: string | null };
+  shows: ReadinessShow & {
+    workspace_id: string;
+    feed_slug: string;
+    feed_live_at: string | null;
+    youtube_connection_id: string | null;
+    youtube_privacy: "public" | "unlisted" | "private";
+    youtube_connections: { channel_title: string | null } | null;
+  };
   youtube_status: "uploading" | "live" | "failed" | null;
   youtube_video_id: string | null;
   youtube_error: string | null;
+  youtube_progress: number | null;
 };
 
 export default function EpisodePage({ params, searchParams }: PageProps<"/app/shows/[id]/episodes/[episodeId]">) {
@@ -71,7 +80,7 @@ async function EpisodeContent({
   const { data: episode } = await supabase
     .from("episodes")
     .select(
-      "id, show_id, title, description, status, episode_type, season_number, episode_number, explicit, chapters, duration_seconds, published_at, media_kind, audio_key, audio_url, original_filename, processing_stage, processing_error, imported, updated_at, source_media_url, shows!inner(id, title, workspace_id, description, author, owner_email, category, artwork_url, imported_from_feed, owner_verified_at, feed_slug, feed_live_at, youtube_connection_id), youtube_status, youtube_video_id, youtube_error",
+      "id, show_id, title, description, status, episode_type, season_number, episode_number, explicit, chapters, duration_seconds, published_at, media_kind, audio_key, audio_url, original_filename, processing_stage, processing_error, imported, updated_at, source_media_url, shows!inner(id, title, workspace_id, description, author, owner_email, category, artwork_url, imported_from_feed, owner_verified_at, feed_slug, feed_live_at, youtube_connection_id, youtube_privacy, youtube_connections(channel_title)), youtube_status, youtube_video_id, youtube_error, youtube_progress",
     )
     .eq("id", episodeId)
     .eq("show_id", id)
@@ -83,6 +92,11 @@ async function EpisodeContent({
   const stage = episode.processing_stage;
   const processing = stage !== null && stage !== "ready" && stage !== "failed";
   const stuck = isStuck(stage, episode.updated_at);
+  // Ask YouTube for the video's real visibility and processing state (editors only: it uses the channel connection).
+  const youtubeLive =
+    canEdit && episode.youtube_status === "live" && episode.youtube_video_id && episode.shows.youtube_connection_id
+      ? await youtubeVideoState(supabase, episode.shows.youtube_connection_id, episode.youtube_video_id)
+      : null;
 
   const [{ data: draft }, { data: transcript }] = await Promise.all([
     supabase.from("episode_ai_drafts").select("titles, summary, show_notes, chapters, clip_ideas").eq("episode_id", episodeId).maybeSingle(),
@@ -194,13 +208,20 @@ async function EpisodeContent({
                 distributionHref={`/app/shows/${episode.show_id}/distribution`}
                 canEdit={canEdit}
               />
+            </Card>
+
+            <Card className="p-6">
               <YouTubeStatus
                 episodeId={episode.id}
                 showId={episode.show_id}
                 connected={!!episode.shows.youtube_connection_id}
+                channelTitle={episode.shows.youtube_connections?.channel_title ?? null}
                 status={episode.youtube_status}
+                progress={episode.youtube_progress}
                 videoId={episode.youtube_video_id}
                 error={episode.youtube_error}
+                showPrivacy={episode.shows.youtube_privacy}
+                live={youtubeLive}
                 canEdit={canEdit}
                 canUpload={episode.status === "published" || episode.status === "scheduled"}
               />

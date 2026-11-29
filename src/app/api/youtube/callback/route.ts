@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const state = verifyState(params.get("state") ?? "");
   if (!state) return NextResponse.redirect(new URL("/app/shows", origin));
-  const back = (q: string) => NextResponse.redirect(new URL(`/app/shows/${state.showId}/settings?youtube=${q}`, origin));
+  const back = (q: string) => NextResponse.redirect(new URL(`/app/shows/${state.showId}/settings?youtube=${q}#youtube`, origin));
 
   const profile = await getProfile();
   if (!profile || profile.id !== state.userId) return NextResponse.redirect(new URL("/login", origin));

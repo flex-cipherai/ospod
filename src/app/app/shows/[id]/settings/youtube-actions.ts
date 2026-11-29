@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/auth";
@@ -18,6 +19,7 @@ export async function updateYouTubeSettings(showId: string, form: FormData): Pro
     .eq("id", showId)
     .eq("workspace_id", workspace.id);
   revalidatePath(`/app/shows/${showId}/settings`);
+  redirect(`/app/shows/${showId}/settings?youtube=saved#youtube`);
 }
 
 export async function disconnectYouTube(showId: string, connectionId: string): Promise<void> {
