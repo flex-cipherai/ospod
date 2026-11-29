@@ -19,6 +19,7 @@ import {
 import type { processEpisode } from "@/trigger/process-episode";
 import { isStuck } from "@/lib/processing";
 import { episodeProblems, showProblems, type ReadinessShow } from "@/lib/publishing";
+import { startYouTubeUpload } from "@/lib/youtube-upload";
 
 const MAX_AUDIO_BYTES = 2 * 1024 ** 3; // 2 GB
 const MAX_VIDEO_BYTES = 25 * 1024 ** 3; // 25 GB
@@ -277,13 +278,13 @@ export async function publishEpisode(episodeId: string, when: string | null): Pr
   const { data: episode } = await supabase
     .from("episodes")
     .select(
-      "id, title, audio_key, source_media_url, processing_stage, show_id, shows!inner(id, workspace_id, title, description, author, owner_email, category, artwork_url, imported_from_feed, owner_verified_at, feed_live_at, status)",
+      "id, title, audio_key, source_media_url, processing_stage, show_id, shows!inner(id, workspace_id, title, description, author, owner_email, category, artwork_url, imported_from_feed, owner_verified_at, feed_live_at, status, youtube_connection_id, youtube_auto)",
     )
     .eq("id", episodeId)
     .eq("shows.workspace_id", workspace.id)
     .maybeSingle();
   if (!episode) return { ok: false, problems: ["We couldn't find that episode."] };
-  const show = episode.shows as unknown as ReadinessShow & { feed_live_at: string | null; status: string };
+  const show = episode.shows as unknown as ReadinessShow & { feed_live_at: string | null; status: string; youtube_connection_id: string | null; youtube_auto: boolean };
 
   const problems = [...showProblems(show), ...episodeProblems(episode)].map((p) => p.message);
 
@@ -305,9 +306,10 @@ export async function publishEpisode(episodeId: string, when: string | null): Pr
 
   // A brand-new show's feed goes live with its first episode.
   if (!show.feed_live_at && !show.imported_from_feed) {
-    await supabase.from("shows").update({ feed_live_at: new Date().toISOString(), status: "active" }).eq("id", show.id);
+    await supabase.rpc("mark_feed_live", { p_show: show.id });
   }
   revalidatePath(`/app/shows/${episode.show_id}`, "layout");
+  if (show.youtube_connection_id && show.youtube_auto) await startYouTubeUpload(supabase, episodeId);
   return { ok: true, scheduled };
 }
 
@@ -324,4 +326,21 @@ export async function unpublishEpisode(episodeId: string): Promise<void> {
     .eq("shows.workspace_id", workspace.id)
     .maybeSingle();
   if (data) revalidatePath(`/app/shows/${data.show_id}`, "layout");
+}
+
+/** Uploads (or re-uploads) an episode to the show's YouTube channel. */
+export async function sendToYouTube(episodeId: string): Promise<{ ok: boolean; message?: string }> {
+  const workspace = await requireWorkspace("editor");
+  if (!UUID.test(episodeId)) return { ok: false, message: "We couldn't find that episode." };
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("episodes")
+    .select("show_id, shows!inner(workspace_id)")
+    .eq("id", episodeId)
+    .eq("shows.workspace_id", workspace.id)
+    .maybeSingle();
+  if (!data) return { ok: false, message: "We couldn't find that episode." };
+  const result = await startYouTubeUpload(supabase, episodeId);
+  revalidatePath(`/app/shows/${data.show_id}/episodes/${episodeId}`);
+  return result;
 }

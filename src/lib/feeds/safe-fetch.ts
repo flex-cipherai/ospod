@@ -1,4 +1,4 @@
-import "server-only";
+/** Fetching URLs that people paste in (feeds, media). Used by the web app and the background jobs. */
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
@@ -32,7 +32,7 @@ function isPrivateAddress(ip: string): boolean {
   return true;
 }
 
-async function assertPublicUrl(raw: string): Promise<URL> {
+export async function assertPublicUrl(raw: string): Promise<URL> {
   let url: URL;
   try {
     url = new URL(raw);
@@ -108,4 +108,49 @@ export async function fetchPublicText(
     return { text, finalUrl: url.toString() };
   }
   throw new FeedFetchError("That feed redirects too many times.");
+}
+
+/** Follows redirects safely (each hop re-checked) and returns the final response, unread. */
+export async function fetchPublicResponse(raw: string, { timeoutMs = 60_000, headers = {} as Record<string, string> } = {}): Promise<Response> {
+  let url = await assertPublicUrl(raw);
+  const signal = AbortSignal.timeout(timeoutMs);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await fetch(url, { redirect: "manual", signal, headers: { "user-agent": USER_AGENT, ...headers } });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      if (!location) throw new FeedFetchError("Redirect without a location.");
+      url = await assertPublicUrl(new URL(location, url).toString());
+      continue;
+    }
+    return res;
+  }
+  throw new FeedFetchError("Too many redirects.");
+}
+
+const normalise = (u: string) => u.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase();
+
+/**
+ * Has the old feed been pointed at the new one? True if any redirect hop lands on the new
+ * address, or the old feed declares it with <itunes:new-feed-url>.
+ */
+export async function feedRedirectsTo(oldUrl: string, newUrl: string): Promise<{ redirected: boolean; how?: "redirect" | "new-feed-url" }> {
+  const target = normalise(newUrl);
+  let url = await assertPublicUrl(oldUrl);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { "user-agent": USER_AGENT } });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      if (!location) break;
+      const next = new URL(location, url).toString();
+      if (normalise(next) === target) return { redirected: true, how: "redirect" };
+      url = await assertPublicUrl(next);
+      continue;
+    }
+    if (!res.ok) break;
+    const body = (await res.text()).slice(0, 200_000);
+    const declared = /<itunes:new-feed-url>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/i.exec(body)?.[1];
+    if (declared && normalise(declared) === target) return { redirected: true, how: "new-feed-url" };
+    break;
+  }
+  return { redirected: false };
 }

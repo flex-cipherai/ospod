@@ -38,6 +38,7 @@ export type FeedEpisode = {
   artwork_url: string | null;
   link: string | null;
   audio_bytes: number | null;
+  audio_mime?: string | null;
   has_chapters: boolean;
   has_transcript: boolean;
 };
@@ -73,7 +74,7 @@ function item(show: FeedShow, e: FeedEpisode): string {
     `<pubDate>${new Date(e.published_at).toUTCString()}</pubDate>`,
     `<description>${cdata(notes)}</description>`,
     `<content:encoded>${cdata(notes)}</content:encoded>`,
-    `<enclosure url="${xml(mediaUrl(e.id))}" length="${e.audio_bytes ?? 0}" type="audio/mpeg"/>`,
+    `<enclosure url="${xml(mediaUrl(e.id))}" length="${e.audio_bytes ?? 0}" type="${xml(e.audio_mime || "audio/mpeg")}"/>`,
     e.link && `<link>${xml(e.link)}</link>`,
     e.duration_seconds ? `<itunes:duration>${Math.round(e.duration_seconds)}</itunes:duration>` : null,
     `<itunes:episodeType>${e.episode_type}</itunes:episodeType>`,

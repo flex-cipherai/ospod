@@ -60,9 +60,17 @@ async function Distribution({ params }: { params: PageProps<"/app/shows/[id]/dis
 
           {!live ? (
             <Notice tone="gold">
-              {show.imported_from_feed
-                ? "Your listeners still get this show from your old host. Moving it to Ospod arrives with the next update."
-                : "Your feed goes live when you publish your first episode."}
+              {show.imported_from_feed ? (
+                <>
+                  Your listeners still get this show from your old host.{" "}
+                  <Link href={`/app/shows/${show.id}/move`} className="font-semibold underline">
+                    Move it to Ospod
+                  </Link>{" "}
+                  first. Your existing listings then follow automatically, so you won't need to submit it again.
+                </>
+              ) : (
+                "Your feed goes live when you publish your first episode."
+              )}
             </Notice>
           ) : (
             <>

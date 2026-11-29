@@ -155,10 +155,10 @@ async function ShowContent({
           <div className="min-w-0 flex-1">
             {show.imported_from_feed ? (
               <>
-                <p className="font-semibold">Next: move your feed to Ospod</p>
+                <p className="font-semibold">Next: move your show to Ospod</p>
                 <p className="text-[15px] text-slate">
-                  Your listeners still get this show from your old host. Moving it to Ospod, with your listeners, reviews and
-                  rankings, arrives with the next update.
+                  Your listeners still get this show from your old host. Moving takes about ten minutes, and your listeners,
+                  reviews and rankings come with you.
                 </p>
               </>
             ) : firstEpisode ? (
@@ -176,6 +176,11 @@ async function ShowContent({
               </>
             )}
           </div>
+          {show.imported_from_feed && canEdit && (
+            <Link href={`/app/shows/${show.id}/move`} className={buttonClass({ variant: "gold" })}>
+              Move to Ospod
+            </Link>
+          )}
           {!show.imported_from_feed && canEdit && (
             <Link
               href={firstEpisode ? `/app/shows/${show.id}/episodes/${firstEpisode.id}` : `/app/shows/${show.id}/episodes/new`}

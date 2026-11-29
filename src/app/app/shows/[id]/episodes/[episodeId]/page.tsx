@@ -14,6 +14,7 @@ import { EpisodeEditor, type AiDraft } from "./episode-editor";
 import { MediaTranscript } from "./media-transcript";
 import { ProcessingStatus } from "./processing-status";
 import { PublishPanel } from "./publish-panel";
+import { YouTubeStatus } from "./youtube-status";
 import { episodeProblems, isLiveNow, showProblems, type ReadinessShow } from "@/lib/publishing";
 import { feedUrl } from "@/lib/feeds/urls";
 
@@ -42,7 +43,10 @@ type Episode = {
   updated_at: string;
   imported: boolean;
   source_media_url: string | null;
-  shows: ReadinessShow & { workspace_id: string; feed_slug: string; feed_live_at: string | null };
+  shows: ReadinessShow & { workspace_id: string; feed_slug: string; feed_live_at: string | null; youtube_connection_id: string | null };
+  youtube_status: "uploading" | "live" | "failed" | null;
+  youtube_video_id: string | null;
+  youtube_error: string | null;
 };
 
 export default function EpisodePage({ params, searchParams }: PageProps<"/app/shows/[id]/episodes/[episodeId]">) {
@@ -67,7 +71,7 @@ async function EpisodeContent({
   const { data: episode } = await supabase
     .from("episodes")
     .select(
-      "id, show_id, title, description, status, episode_type, season_number, episode_number, explicit, chapters, duration_seconds, published_at, media_kind, audio_key, audio_url, original_filename, processing_stage, processing_error, imported, updated_at, source_media_url, shows!inner(id, title, workspace_id, description, author, owner_email, category, artwork_url, imported_from_feed, owner_verified_at, feed_slug, feed_live_at)",
+      "id, show_id, title, description, status, episode_type, season_number, episode_number, explicit, chapters, duration_seconds, published_at, media_kind, audio_key, audio_url, original_filename, processing_stage, processing_error, imported, updated_at, source_media_url, shows!inner(id, title, workspace_id, description, author, owner_email, category, artwork_url, imported_from_feed, owner_verified_at, feed_slug, feed_live_at, youtube_connection_id), youtube_status, youtube_video_id, youtube_error",
     )
     .eq("id", episodeId)
     .eq("show_id", id)
@@ -189,6 +193,16 @@ async function EpisodeContent({
                 feedUrl={episode.shows.feed_live_at ? feedUrl(episode.shows.feed_slug) : null}
                 distributionHref={`/app/shows/${episode.show_id}/distribution`}
                 canEdit={canEdit}
+              />
+              <YouTubeStatus
+                episodeId={episode.id}
+                showId={episode.show_id}
+                connected={!!episode.shows.youtube_connection_id}
+                status={episode.youtube_status}
+                videoId={episode.youtube_video_id}
+                error={episode.youtube_error}
+                canEdit={canEdit}
+                canUpload={episode.status === "published" || episode.status === "scheduled"}
               />
             </Card>
 

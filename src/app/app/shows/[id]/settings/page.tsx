@@ -11,6 +11,7 @@ import { FEED_HOST } from "@/lib/env";
 import { deleteShow, updateShow } from "../../actions";
 import { ArtworkUploader } from "../../artwork-uploader";
 import { ShowForm, type ShowValues } from "../../show-form";
+import { YouTubeCard } from "./youtube-card";
 
 export const metadata: Metadata = { title: "Show settings" };
 
@@ -25,6 +26,9 @@ type ShowRow = Omit<ShowValues, "description" | "author" | "owner_email" | "subc
   category: string | null;
   subcategory: string | null;
   website_url: string | null;
+  youtube_connection_id: string | null;
+  youtube_privacy: "public" | "unlisted" | "private";
+  youtube_auto: boolean;
 };
 
 export default function ShowSettingsPage({ params, searchParams }: PageProps<"/app/shows/[id]/settings">) {
@@ -48,7 +52,7 @@ async function Settings({
   const supabase = await createClient();
   const { data: show } = await supabase
     .from("shows")
-    .select("id, workspace_id, title, description, author, owner_email, language, category, subcategory, explicit, format, show_type, website_url, feed_slug, artwork_url, status")
+    .select("id, workspace_id, title, description, author, owner_email, language, category, subcategory, explicit, format, show_type, website_url, feed_slug, artwork_url, status, youtube_connection_id, youtube_privacy, youtube_auto")
     .eq("id", id)
     .eq("workspace_id", workspace.id)
     .maybeSingle<ShowRow>();
@@ -90,6 +94,15 @@ async function Settings({
             }}
           />
         </Card>
+
+        <YouTubeCard
+          showId={show.id}
+          connectionId={show.youtube_connection_id}
+          privacy={show.youtube_privacy}
+          auto={show.youtube_auto}
+          canAdmin={canDelete}
+          message={typeof query.youtube === "string" ? query.youtube : undefined}
+        />
 
         {canDelete && (
           <Card className="border-danger/30 p-8">

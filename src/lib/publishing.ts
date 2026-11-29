@@ -19,7 +19,9 @@ export function showProblems(show: ReadinessShow): Problem[] {
   const problems: Problem[] = [];
   if (show.imported_from_feed && !show.owner_verified_at) {
     problems.push({
-      message: "This show still lives at your old host. Moving it to Ospod (with a quick ownership check) arrives with the next update.",
+      message: "This show still lives at your old host. Move it to Ospod first (about ten minutes).",
+      href: `/app/shows/${show.id}/move`,
+      fix: "Move to Ospod",
     });
   }
   if (!show.artwork_url) problems.push({ message: "Add cover art (Apple Podcasts requires it).", href: settings, fix: "Add cover art" });
