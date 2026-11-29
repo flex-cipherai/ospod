@@ -32,7 +32,7 @@ const steps = [
 const faqs = [
   {
     q: "Do I have to move my podcast to Ospod?",
-    a: "Ospod hosts your show, which is what lets it publish everywhere at once and measure your downloads accurately. Moving takes about a minute: we copy your episodes, and your old host points your feed to Ospod. Your listeners, reviews and rankings stay exactly where they are.",
+    a: "Ospod hosts your show, which is what lets it publish everywhere at once and measure your downloads accurately. Bringing it over takes about ten minutes: we copy your episodes, and your old host points your feed to Ospod. Your listeners, reviews and rankings stay exactly where they are.",
   },
   {
     q: "Does it work for video podcasts?",

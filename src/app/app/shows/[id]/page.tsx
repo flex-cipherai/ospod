@@ -29,6 +29,8 @@ type Show = {
   feed_slug: string;
   imported_from_feed: string | null;
   imported_at: string | null;
+  owner_verified_at: string | null;
+  media_copy_status: "copying" | "done" | "failed" | null;
 };
 
 type Episode = {
@@ -79,7 +81,7 @@ async function ShowContent({
   const [{ data: show }, { data: episodes, count }] = await Promise.all([
     supabase
       .from("shows")
-      .select("id, title, author, description, artwork_url, format, status, category, subcategory, language, feed_slug, imported_from_feed, imported_at")
+      .select("id, title, author, description, artwork_url, format, status, category, subcategory, language, feed_slug, imported_from_feed, imported_at, owner_verified_at, media_copy_status")
       .eq("id", id)
       .eq("workspace_id", workspace.id)
       .maybeSingle<Show>(),
@@ -97,6 +99,8 @@ async function ShowContent({
   const canEdit = roleAtLeast(workspace.role, "editor");
   const total = count ?? 0;
   const importedCount = typeof query.imported === "string" ? Number(query.imported) : null;
+  // Bringing an imported show over: 1 = confirm ownership, 2 = copying episodes, 3 = redirect the old feed.
+  const bringStep = !show.owner_verified_at ? 1 : show.media_copy_status === "done" ? 3 : 2;
   const firstEpisode = (episodes ?? []).find((e) => e.status === "draft" && (!e.processing_stage || e.processing_stage === "ready"));
 
   return (
@@ -104,7 +108,7 @@ async function ShowContent({
       {importedCount !== null && (
         <Notice tone="success" className="mb-6">
           <strong>Imported {importedCount.toLocaleString("en-US")} episodes.</strong> Your show is in Ospod. Your current
-          host still serves your listeners until you move your feed here.
+          host still serves your listeners until you finish bringing it to Ospod.
         </Notice>
       )}
       {query.created && (
@@ -155,10 +159,15 @@ async function ShowContent({
           <div className="min-w-0 flex-1">
             {show.imported_from_feed ? (
               <>
-                <p className="font-semibold">Next: move your show to Ospod</p>
+                <p className="font-semibold">
+                  Next: bring your show to Ospod <span className="font-normal text-muted">· step {bringStep} of 3</span>
+                </p>
                 <p className="text-[15px] text-slate">
-                  Your listeners still get this show from your old host. Moving takes about ten minutes, and your listeners,
-                  reviews and rankings come with you.
+                  {bringStep === 1
+                    ? "Your listeners still get this show from your old host. It takes about ten minutes, and your listeners, reviews and rankings come with you."
+                    : bringStep === 2
+                      ? "Ownership confirmed. Your episodes are being copied to Ospod."
+                      : "Last step: point your old feed at Ospod. We check for it automatically."}
                 </p>
               </>
             ) : firstEpisode ? (
@@ -178,7 +187,7 @@ async function ShowContent({
           </div>
           {show.imported_from_feed && canEdit && (
             <Link href={`/app/shows/${show.id}/move`} className={buttonClass({ variant: "gold" })}>
-              Move to Ospod
+              {bringStep === 1 ? "Bring it to Ospod" : "Continue"}
             </Link>
           )}
           {!show.imported_from_feed && canEdit && (

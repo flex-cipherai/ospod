@@ -10,15 +10,11 @@ import { parseFeed, FeedParseError } from "@/lib/feeds/parse";
 import { feedUrl } from "@/lib/feeds/urls";
 import { codeEmail, sendEmail, EmailError } from "@/lib/email";
 import type { copyShowMedia } from "@/trigger/copy-show-media";
+import { maskEmail } from "@/lib/mask";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const hashCode = (showId: string, code: string) => createHash("sha256").update(`${showId}:${code}`).digest("hex");
 
-/** "hello@example.com" → "h••••@example.com" */
-const mask = (email: string) => {
-  const [user, domain] = email.split("@");
-  return `${user.charAt(0)}${"•".repeat(Math.max(3, user.length - 1))}@${domain}`;
-};
 
 async function importedShow(showId: string) {
   const workspace = await requireWorkspace("editor");
@@ -78,7 +74,7 @@ export async function sendOwnershipCode(showId: string): Promise<SendCodeResult>
   } catch (e) {
     return { ok: false, message: e instanceof EmailError ? e.message : "The email couldn't be sent. Please try again." };
   }
-  return { ok: true, sentTo: mask(ownerEmail) };
+  return { ok: true, sentTo: maskEmail(ownerEmail) ?? ownerEmail };
 }
 
 export type ConfirmResult = { ok: true } | { ok: false; message: string };

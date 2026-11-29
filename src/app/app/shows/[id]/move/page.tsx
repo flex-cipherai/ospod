@@ -11,7 +11,7 @@ import { feedUrl } from "@/lib/feeds/urls";
 import { hostGuide } from "@/lib/hosts";
 import { MoveSteps } from "./move-steps";
 
-export const metadata: Metadata = { title: "Move your show to Ospod" };
+export const metadata: Metadata = { title: "Bring your show to Ospod" };
 
 type Show = {
   id: string;
@@ -24,16 +24,23 @@ type Show = {
   media_copy_error: string | null;
 };
 
-export default function MoveShowPage({ params }: PageProps<"/app/shows/[id]/move">) {
+export default function MoveShowPage({ params, searchParams }: PageProps<"/app/shows/[id]/move">) {
   return (
     <Suspense fallback={<Skeleton className="h-[700px] max-w-3xl rounded-[20px]" />}>
-      <Move params={params} />
+      <Move params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Move({ params }: { params: PageProps<"/app/shows/[id]/move">["params"] }) {
-  const [{ id }, workspace] = await Promise.all([params, requireWorkspace("editor")]);
+async function Move({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/app/shows/[id]/move">["params"];
+  searchParams: PageProps<"/app/shows/[id]/move">["searchParams"];
+}) {
+  const [{ id }, query, workspace] = await Promise.all([params, searchParams, requireWorkspace("editor")]);
+  const param = (k: string) => (typeof query[k] === "string" ? (query[k] as string) : undefined);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();
   const { data: show } = await supabase
@@ -57,8 +64,8 @@ async function Move({ params }: { params: PageProps<"/app/shows/[id]/move">["par
         <ArrowLeft size={16} aria-hidden="true" /> {show.title}
       </Link>
       <PageHeader
-        title="Move your show to Ospod"
-        description={`Three steps, about ten minutes. Your listeners, reviews and rankings move with you, and nothing goes offline.`}
+        title="Bring your show to Ospod"
+        description="Three steps, about ten minutes. Your listeners, reviews and rankings come with you, and nothing goes offline."
       />
       <MoveSteps
         showId={show.id}
@@ -72,6 +79,10 @@ async function Move({ params }: { params: PageProps<"/app/shows/[id]/move">["par
         hostName={guide.name}
         hostSteps={guide.steps}
         oldFeed={show.imported_from_feed}
+        ask={param("ask") === "1"}
+        importedCount={param("imported") ? Number(param("imported")) : null}
+        initialSentTo={param("sent") ?? null}
+        initialError={param("sendError") ?? null}
       />
     </>
   );

@@ -40,6 +40,10 @@ export function MoveSteps({
   hostName,
   hostSteps,
   oldFeed,
+  ask,
+  importedCount,
+  initialSentTo,
+  initialError,
 }: {
   showId: string;
   verified: boolean;
@@ -52,12 +56,17 @@ export function MoveSteps({
   hostName: string;
   hostSteps: string;
   oldFeed: string;
+  ask: boolean;
+  importedCount: number | null;
+  initialSentTo: string | null;
+  initialError: string | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(initialSentTo);
+  const [asking, setAsking] = useState(ask && !verified);
   const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [redirectMsg, setRedirectMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Keep the copy progress fresh while it runs.
@@ -70,6 +79,54 @@ export function MoveSteps({
   const copied = totalEpisodes - toCopy;
   const pct = totalEpisodes ? Math.round((copied / totalEpisodes) * 100) : 100;
 
+  const sendCode = () =>
+    start(async () => {
+      setError(null);
+      const res = await sendOwnershipCode(showId);
+      if (res.ok) setSentTo(res.sentTo);
+      else setError(res.message);
+    });
+
+  // Straight after "Import it first": ask before doing anything that affects listeners.
+  if (asking) {
+    return (
+      <div className="max-w-3xl">
+        <Card className="p-8">
+          <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-success">
+            <Check size={16} aria-hidden="true" />
+            {importedCount ? `Imported ${importedCount.toLocaleString("en-US")} episodes` : "Your show is in Ospod"}
+          </p>
+          <h2 className="mb-3 text-[28px] leading-tight font-bold tracking-[-0.02em]">Ready to make Ospod your show's home?</h2>
+          <p className="mb-5 text-[16px] text-slate">
+            Right now your listeners still get the show from {hostName}. Bringing it to Ospod takes about ten minutes, right here:
+          </p>
+          <ol className="mb-6 space-y-2 text-[15px]">
+            <li><strong>1. Confirm you own it</strong> with a code we email to the show's owner address.</li>
+            <li><strong>2. We copy your episodes</strong> over, automatically.</li>
+            <li><strong>3. You point your old feed at Ospod</strong>, and apps, listeners, reviews and rankings follow.</li>
+          </ol>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                setAsking(false);
+                sendCode();
+              }}
+              className={buttonClass({ size: "lg" })}
+            >
+              Yes, bring it to Ospod
+            </button>
+            <a href={`/app/shows/${showId}`} className={buttonClass({ variant: "secondary", size: "lg" })}>
+              Not yet, let me look around
+            </a>
+          </div>
+          <p className="mt-4 text-sm text-muted">You can pick this up any time from your show's page.</p>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-3xl space-y-6">
       {/* 1. Ownership */}
@@ -80,21 +137,14 @@ export function MoveSteps({
         ) : (
           <div className="space-y-4">
             <p className="text-[15px] text-slate">
-              We'll email a code to the owner address listed in your show's feed at {hostName}. This is how we make sure only the
-              owner can move a show.
+              We email a code to the owner address listed in your show's feed at {hostName}. This is how we make sure only the
+              show's owner can bring it to Ospod.
             </p>
             {!sentTo ? (
               <button
                 type="button"
                 disabled={pending}
-                onClick={() =>
-                  start(async () => {
-                    setError(null);
-                    const res = await sendOwnershipCode(showId);
-                    if (res.ok) setSentTo(res.sentTo);
-                    else setError(res.message);
-                  })
-                }
+                onClick={sendCode}
                 className={buttonClass()}
               >
                 {pending ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Mail size={18} aria-hidden="true" />}
@@ -159,10 +209,14 @@ export function MoveSteps({
               <div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${pct}%` }} />
             </div>
             {copyStatus === "failed" && copyError && <Notice tone="error">{copyError}</Notice>}
-            {copyStatus !== "copying" && (
+            {copyStatus === "failed" ? (
               <button type="button" disabled={pending} onClick={() => start(async () => { await startMediaCopy(showId); router.refresh(); })} className={buttonClass({ variant: "secondary", size: "sm" })}>
-                <RefreshCw size={16} aria-hidden="true" /> {copyStatus === "failed" ? "Try again" : "Start copying"}
+                <RefreshCw size={16} aria-hidden="true" /> Try again
               </button>
+            ) : (
+              <p className="flex items-center gap-2 text-sm text-muted">
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Copying automatically. You can leave this page.
+              </p>
             )}
           </div>
         )}

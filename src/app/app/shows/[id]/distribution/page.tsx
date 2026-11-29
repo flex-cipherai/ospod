@@ -64,7 +64,7 @@ async function Distribution({ params }: { params: PageProps<"/app/shows/[id]/dis
                 <>
                   Your listeners still get this show from your old host.{" "}
                   <Link href={`/app/shows/${show.id}/move`} className="font-semibold underline">
-                    Move it to Ospod
+                    Bring it to Ospod
                   </Link>{" "}
                   first. Your existing listings then follow automatically, so you won't need to submit it again.
                 </>

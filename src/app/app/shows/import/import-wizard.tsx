@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowLeft, Check, Info, Loader2, Search } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Search } from "lucide-react";
 import { clsx } from "clsx";
 import { Artwork } from "@/components/artwork";
 import { Card, Notice, buttonClass, inputClass } from "@/components/ui";
@@ -49,11 +49,13 @@ export function ImportWizard() {
     });
   };
 
-  const confirmImport = (feedUrl: string) => {
+  const [choice, setChoice] = useState<"bring" | "explore" | null>(null);
+  const confirmImport = (feedUrl: string, mode: "bring" | "explore") => {
     setError(null);
+    setChoice(mode);
     startImport(async () => {
-      // On success the server redirects to the new show, so we only get here on failure.
-      const res = await importFeed(feedUrl);
+      // On success the server redirects to the next step, so we only get here on failure.
+      const res = await importFeed(feedUrl, mode);
       if (res && !res.ok) setError(res.message);
     });
   };
@@ -125,35 +127,52 @@ export function ImportWizard() {
             </p>
           )}
 
-          <div className="mt-8 flex items-start gap-3 rounded-xl bg-canvas p-4 text-[15px] text-slate">
-            <Info size={18} className="mt-0.5 shrink-0 text-ink" aria-hidden="true" />
-            <p>
-              Importing copies your show into Ospod. It doesn't change anything on your current host, and your
-              listeners keep getting episodes as usual. You'll move your feed to Ospod later, when you're ready.
-            </p>
-          </div>
-
           {error && (
             <Notice tone="error" className="mt-6">
               {error}
             </Notice>
           )}
 
-          <button
-            type="button"
-            onClick={() => confirmImport(p.feedUrl)}
-            disabled={importing}
-            className={buttonClass({ size: "lg", className: "mt-6" })}
-          >
-            {importing ? (
-              <>
-                <Loader2 size={20} className="animate-spin" aria-hidden="true" /> Importing {p.episodeCount.toLocaleString("en-US")} episodes…
-              </>
-            ) : (
-              `Import ${p.episodeCount.toLocaleString("en-US")} episodes`
-            )}
-          </button>
-          {importing && <p className="mt-3 text-sm text-muted">This can take up to a minute for big shows. Please keep this page open.</p>}
+          <h3 className="mt-8 mb-3 text-[17px] font-bold">How would you like to start?</h3>
+          <div className="grid gap-3 md:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => confirmImport(p.feedUrl, "bring")}
+              disabled={importing || !p.ownerEmailMasked}
+              className="flex flex-col rounded-2xl border-2 border-ink bg-white p-5 text-left transition-shadow hover:shadow-[0_12px_32px_-20px_rgba(24,33,58,0.6)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:shadow-none"
+            >
+              <span className="mb-1 text-xs font-bold tracking-wide text-gold-ink uppercase">One click</span>
+              <span className="mb-1 flex items-center gap-2 text-[17px] font-bold">
+                {importing && choice === "bring" && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+                Bring it to Ospod now
+              </span>
+              <span className="text-sm text-slate">
+                {p.ownerEmailMasked
+                  ? `Imports your ${p.episodeCount.toLocaleString("en-US")} episodes, emails a code to ${p.ownerEmailMasked} to confirm you own the show, then copies everything over.`
+                  : "Not available: your feed doesn't list an owner email to confirm you own the show. Import it for now and add one at your host."}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => confirmImport(p.feedUrl, "explore")}
+              disabled={importing}
+              className="flex flex-col rounded-2xl border border-line bg-white p-5 text-left transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <span className="mb-1 text-xs font-bold tracking-wide text-muted uppercase">Look around first</span>
+              <span className="mb-1 flex items-center gap-2 text-[17px] font-bold">
+                {importing && choice === "explore" && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+                Import it first
+              </span>
+              <span className="text-sm text-slate">
+                Copies your show into Ospod so you can explore. Nothing changes for your listeners until you say you're ready.
+              </span>
+            </button>
+          </div>
+          {importing && (
+            <p className="mt-3 text-sm text-muted">
+              Importing {p.episodeCount.toLocaleString("en-US")} episodes. This can take up to a minute for big shows; please keep this page open.
+            </p>
+          )}
         </Card>
       </div>
     );

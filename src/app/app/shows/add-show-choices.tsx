@@ -18,7 +18,7 @@ export function AddShowChoices() {
           Find your show by name and we'll bring in every episode, your artwork and details in about a minute. Nothing
           changes for your listeners.
         </p>
-        <span className={buttonClass({ className: "self-start" })}>Import my show</span>
+        <span className={buttonClass({ className: "self-start" })}>Bring my show to Ospod</span>
       </Link>
 
       <Link

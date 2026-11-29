@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
 import { ImportWizard } from "./import-wizard";
 
-export const metadata: Metadata = { title: "Import your show" };
+export const metadata: Metadata = { title: "Bring your show to Ospod" };
 
 export default function ImportShowPage() {
   return (
@@ -13,8 +13,8 @@ export default function ImportShowPage() {
         <ArrowLeft size={16} aria-hidden="true" /> Add a show
       </Link>
       <PageHeader
-        title="Import your show"
-        description="We copy your episodes and details into Ospod. Your current host keeps working, and your listeners won't notice a thing."
+        title="Bring your show to Ospod"
+        description="Find your show, then bring it over in one click or look around first. Your listeners won't notice a thing."
       />
       <ImportWizard />
     </>

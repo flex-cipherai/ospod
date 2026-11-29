@@ -9,6 +9,8 @@ import { fetchPublicText, FeedFetchError } from "@/lib/feeds/safe-fetch";
 import { parseFeed, FeedParseError, type ParsedShow } from "@/lib/feeds/parse";
 import { feedFromApplePodcastsUrl, searchPodcasts, type DirectoryResult } from "@/lib/feeds/search";
 import { CATEGORIES, FEED_SLUG_PATTERN, LANGUAGES, slugify } from "@/lib/podcast-meta";
+import { maskEmail } from "@/lib/mask";
+import { sendOwnershipCode } from "./[id]/move/actions";
 
 type SupabaseError = { code?: string; message: string; hint?: string | null } | null;
 
@@ -85,6 +87,8 @@ export type FeedPreview = {
   movedTo: string | null;
   latest: { title: string; publishedAt: string | null }[];
   oldest: string | null;
+  /** Where the ownership code would go, partly hidden. Null if the feed lists no owner email. */
+  ownerEmailMasked: string | null;
 };
 
 async function loadFeed(feedUrl: string): Promise<{ show: ParsedShow; finalUrl: string }> {
@@ -116,6 +120,7 @@ export async function previewFeed(feedUrl: string): Promise<{ ok: true; preview:
           .slice(0, 3)
           .map((e) => ({ title: e.title, publishedAt: e.publishedAt })),
         oldest: dates[0] ?? null,
+        ownerEmailMasked: maskEmail(show.ownerEmail),
       },
     };
   } catch (e) {
@@ -145,7 +150,11 @@ async function insertShow(
   return { error: "We couldn't find a free feed address. Please try again." };
 }
 
-export async function importFeed(feedUrl: string): Promise<{ ok: false; message: string }> {
+/**
+ * Imports a show. "bring" also starts bringing it to Ospod straight away (emails the ownership
+ * code); "explore" imports it and then asks whether to make Ospod the show's home.
+ */
+export async function importFeed(feedUrl: string, mode: "bring" | "explore" = "explore"): Promise<{ ok: false; message: string }> {
   const workspace = await requireWorkspace("editor");
   let show: ParsedShow;
   let finalUrl: string;
@@ -216,7 +225,15 @@ export async function importFeed(feedUrl: string): Promise<{ ok: false; message:
   }
 
   revalidatePath("/app", "layout");
-  redirect(`/app/shows/${created.id}?imported=${rows.length}`);
+  if (mode === "bring") {
+    const sent = await sendOwnershipCode(created.id);
+    redirect(
+      sent.ok
+        ? `/app/shows/${created.id}/move?imported=${rows.length}&sent=${encodeURIComponent(sent.sentTo)}`
+        : `/app/shows/${created.id}/move?imported=${rows.length}&sendError=${encodeURIComponent(sent.message)}`,
+    );
+  }
+  redirect(`/app/shows/${created.id}/move?imported=${rows.length}&ask=1`);
 }
 
 // ---------------------------------------------------------------------------
