@@ -22,9 +22,9 @@ The operations hub for audio and video podcasters: publish everywhere with one c
 |---|---|---|
 | M0 | Foundation: design system, sign-in, dashboard shell, super admin console, marketing site, database | Done |
 | M1 | Shows: import from any host or Apple Podcasts, create, edit, cover art, team invites | Done |
-| M2 | Upload and processing: loudness-matched audio, transcripts, AI titles, show notes, chapters | **Built** (needs service accounts, see step 5) |
-| M3 | One-click publishing: RSS feeds, YouTube, scheduling, migration | Next |
-| M4 | Analytics hub and "Ask Ospod" | |
+| M2 | Upload and processing: loudness-matched audio, transcripts, AI titles, show notes, chapters | Done |
+| M3 | One-click publishing: RSS feeds, YouTube, scheduling, migration | Done |
+| M4 | Analytics hub and "Ask Ospod" | **Built** |
 | M5 | Clips and trailers | |
 | M6 | Billing and plans (Paystack) | |
 | M7 | Beta and launch on ospod.io | |
@@ -123,6 +123,14 @@ npx trigger.dev@latest deploy                               # deploys the proces
 ```
 
 Redeploy the processing job whenever files in `src/trigger/` or `src/lib/{media,ai}/` change. Estimated unit costs for the admin console are in `src/lib/costs.ts`.
+
+### 6. Analytics (Milestone 4)
+
+- **Downloads** are counted from `public.episode_downloads` the IAB way (one per listener per episode per 24 hours, bots and HEAD requests removed). The `rollup-downloads` job on Trigger.dev recounts the last three days every hour into `public.download_counts`; the rules are in `public.refresh_download_counts`.
+- **YouTube** views and watch time are fetched with the show's YouTube connection when an editor opens Analytics (at most every 6 hours, or with Refresh).
+- **Apple Podcasts and Spotify** have no public analytics API. Podcasters upload the CSV export from each dashboard; it's read in the browser (`src/lib/platform-csv.ts`) and only the numbers are saved.
+- **Ask Ospod** questions are answered by the `ask-ospod` job on Trigger.dev with Claude, from aggregated numbers only (`src/lib/ai/analytics-chat.ts`). It uses the same `ANTHROPIC_API_KEY` as processing.
+- Plans: downloads on every plan; YouTube, Apple/Spotify files and Ask Ospod from Creator up; trials get everything (`public.workspace_has_feature`, mirrored in `src/lib/analytics.ts`).
 
 ## Commands
 

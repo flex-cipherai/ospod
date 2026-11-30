@@ -14,7 +14,7 @@ const appNav: NavItem[] = [
   { href: "/app", label: "Home", icon: <Home size={18} /> },
   { href: "/app/shows", label: "Shows", icon: <Mic2 size={18} /> },
   { href: "/app/clips", label: "Clips", icon: <Scissors size={18} />, soon: "Soon" },
-  { href: "/app/analytics", label: "Analytics", icon: <BarChart3 size={18} />, soon: "Soon" },
+  { href: "/app/analytics", label: "Analytics", icon: <BarChart3 size={18} /> },
 ];
 
 const adminNav: NavItem[] = [

@@ -19,6 +19,8 @@ import { youtubeVideoState } from "@/lib/youtube-upload";
 import { episodeProblems, isLiveNow, showProblems, type ReadinessShow } from "@/lib/publishing";
 import { feedUrl } from "@/lib/feeds/urls";
 import { SubmitButton } from "@/components/submit-button";
+import { hasFeature } from "@/lib/analytics";
+import { EpisodeStats } from "./episode-stats";
 
 export const metadata: Metadata = { title: "Episode" };
 
@@ -210,6 +212,19 @@ async function EpisodeContent({
                 canEdit={canEdit}
               />
             </Card>
+
+            {episode.published_at && isLiveNow(episode.status, episode.published_at) && (
+              <Card className="p-6">
+                <Suspense fallback={<Skeleton className="h-48" />}>
+                  <EpisodeStats
+                    episodeId={episode.id}
+                    showId={episode.show_id}
+                    publishedAt={episode.published_at}
+                    showYouTube={hasFeature(workspace, "youtube")}
+                  />
+                </Suspense>
+              </Card>
+            )}
 
             <Card className="p-6">
               <YouTubeStatus

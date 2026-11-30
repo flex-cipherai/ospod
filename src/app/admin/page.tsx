@@ -7,6 +7,7 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PLANS, formatNumber, formatUsd, monthlyRevenue, type PlanId } from "@/lib/plans";
 import { SignupsChart } from "./signups-chart";
+import { DailyChart } from "@/components/daily-chart";
 import { estimateCosts } from "@/lib/costs";
 
 const formatUsdCents = (n: number) =>
@@ -160,7 +161,66 @@ async function OverviewContent() {
         </div>
       </div>
 
-      <Notice tone="info">Downloads and publishing appear here once one-click publishing is live.</Notice>
+      <Suspense fallback={<Skeleton className="h-80 rounded-[20px]" />}>
+        <PlatformDownloads />
+      </Suspense>
+    </div>
+  );
+}
+
+type AdminDownloads = {
+  total: number;
+  all_time: number;
+  raw_requests: number;
+  daily: { day: string; downloads: number }[];
+  top_shows: { id: string; title: string; workspace: string; downloads: number }[];
+  apps: { name: string; downloads: number }[];
+  rolled_at: string | null;
+};
+
+/** Downloads across every show, counted the same way as podcasters' dashboards. */
+async function PlatformDownloads() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_downloads", { days: 30 });
+  if (error || !data) return <Notice tone="error">We couldn&apos;t load downloads. {error?.message}</Notice>;
+  const d = data as AdminDownloads;
+  return (
+    <div>
+      <h2 className="mb-1 text-[20px] font-bold tracking-[-0.015em]">Downloads</h2>
+      <p className="mb-4 text-sm text-muted">
+        Last 30 days, across every show. IAB-style: one per listener per episode per day, bots removed.
+        {d.rolled_at && ` Counted ${new Date(d.rolled_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" })} (Nairobi time).`}
+      </p>
+      <div className="mb-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Stat label="Downloads, 30 days" value={formatNumber(d.total)} />
+        <Stat label="Downloads, all time" value={formatNumber(d.all_time)} />
+        <Stat label="Raw audio requests, 30 days" value={formatNumber(d.raw_requests)} sub="Before removing repeats and bots" />
+        <Stat label="Top app" value={d.apps[0]?.name ?? "—"} sub={d.apps[0] ? `${formatNumber(d.apps[0].downloads)} downloads` : undefined} />
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card className="p-6">
+          <h3 className="mb-4 text-[17px] font-bold">Downloads per day</h3>
+          <DailyChart data={d.daily.map((x) => ({ day: x.day, value: x.downloads }))} unit="download" />
+        </Card>
+        <Card className="p-6">
+          <h3 className="mb-4 text-[17px] font-bold">Top shows</h3>
+          {d.top_shows.length === 0 ? (
+            <p className="text-[15px] text-muted">No downloads in the last 30 days.</p>
+          ) : (
+            <ol className="space-y-2 text-[15px]">
+              {d.top_shows.map((s) => (
+                <li key={s.id} className="flex justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{s.title}</span>
+                    <span className="block truncate text-sm text-muted">{s.workspace}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums">{formatNumber(s.downloads)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }
