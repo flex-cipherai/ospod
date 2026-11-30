@@ -10,6 +10,8 @@ export const UNIT_COSTS = {
   transcriptionPerMinute: 0.0067,
   /** Cloudflare R2 storage, per GB-month (no download fees). */
   storagePerGbMonth: 0.015,
+  /** Trigger.dev medium-2x machine (clip rendering), per second of run time. */
+  renderPerSecond: 0.00017,
 };
 
 export function estimateCosts(totals: Partial<Record<string, number>>) {
@@ -17,5 +19,6 @@ export function estimateCosts(totals: Partial<Record<string, number>>) {
     ((totals.ai_input_tokens ?? 0) / 1e6) * UNIT_COSTS.aiInputPerMillion +
     ((totals.ai_output_tokens ?? 0) / 1e6) * UNIT_COSTS.aiOutputPerMillion;
   const transcription = ((totals.transcription_seconds ?? 0) / 60) * UNIT_COSTS.transcriptionPerMinute;
-  return { ai, transcription, total: ai + transcription };
+  const render = (totals.render_seconds ?? 0) * UNIT_COSTS.renderPerSecond;
+  return { ai, transcription, render, total: ai + transcription + render };
 }

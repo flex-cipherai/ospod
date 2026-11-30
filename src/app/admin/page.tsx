@@ -161,9 +161,39 @@ async function OverviewContent() {
         </div>
       </div>
 
+      <Suspense fallback={<Skeleton className="h-32 rounded-[20px]" />}>
+        <PlatformClips renderCost={costs.render} />
+      </Suspense>
+
       <Suspense fallback={<Skeleton className="h-80 rounded-[20px]" />}>
         <PlatformDownloads />
       </Suspense>
+    </div>
+  );
+}
+
+type AdminClips = { clips: number; trailers: number; failed: number; in_progress: number; render_seconds: number; clip_seconds: number; workspaces: number };
+
+/** Clips and trailers rendered across the platform. */
+async function PlatformClips({ renderCost }: { renderCost: number }) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_clips", { days: 30 });
+  if (error || !data) return <Notice tone="error">We couldn&apos;t load clips. {error?.message}</Notice>;
+  const c = data as AdminClips;
+  return (
+    <div>
+      <h2 className="mb-1 text-[20px] font-bold tracking-[-0.015em]">Clips and trailers</h2>
+      <p className="mb-4 text-sm text-muted">Last 30 days. Rendering cost is an estimate from Trigger.dev machine time.</p>
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Stat label="Clips made" value={formatNumber(c.clips)} sub={`by ${formatNumber(c.workspaces)} workspaces`} />
+        <Stat label="Trailers made" value={formatNumber(c.trailers)} sub={`${formatNumber(c.in_progress)} rendering now`} />
+        <Stat
+          label="Render minutes"
+          value={(Number(c.render_seconds) / 60).toFixed(1)}
+          sub={`≈ ${formatUsdCents(renderCost)} · ${(Number(c.clip_seconds) / 60).toFixed(1)} min of video`}
+        />
+        <Stat label="Failed" value={formatNumber(c.failed)} />
+      </div>
     </div>
   );
 }

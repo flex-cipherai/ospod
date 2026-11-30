@@ -6,9 +6,11 @@
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
+  CopyObjectCommand,
   CreateMultipartUploadCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
@@ -78,9 +80,11 @@ export async function abortMultipartUpload(key: string, uploadId: string) {
 }
 
 /** A temporary link to a private file (for playback in the dashboard and for transcription). */
-export async function signedDownloadUrl(key: string, expiresIn = 60 * 60): Promise<string> {
+export async function signedDownloadUrl(key: string, expiresIn = 60 * 60, downloadAs?: string): Promise<string> {
   const { client, bucket } = r2();
-  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn });
+  // downloadAs makes the browser save the file under that name instead of playing it.
+  const disposition = downloadAs ? `attachment; filename="${downloadAs.replace(/[^\w .()-]/g, "").slice(0, 100) || "download"}"` : undefined;
+  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key, ResponseContentDisposition: disposition }), { expiresIn });
 }
 
 export async function putObject(key: string, body: Buffer | Uint8Array | NodeJS.ReadableStream, contentType: string, contentLength?: number) {
@@ -119,3 +123,16 @@ export const mediaKeys = (workspaceId: string, showId: string, episodeId: string
     audio: `${base}/audio.mp3`,
   };
 };
+
+/** Copies a stored file to a new key (e.g. a trailer's audio into its own episode). */
+export async function copyObject(from: string, to: string) {
+  const { client, bucket } = r2();
+  await client.send(new CopyObjectCommand({ Bucket: bucket, CopySource: `${bucket}/${encodeURI(from)}`, Key: to }));
+}
+
+/** A stored file's size in bytes. */
+export async function objectSize(key: string): Promise<number> {
+  const { client, bucket } = r2();
+  const res = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+  return Number(res.ContentLength ?? 0);
+}

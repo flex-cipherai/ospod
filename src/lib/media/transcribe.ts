@@ -4,7 +4,8 @@
  */
 
 export type TranscriptSegment = { start: number; end: number; speaker: number; text: string };
-export type Transcript = { text: string; language: string | null; segments: TranscriptSegment[]; speakers: number };
+/** words: [start, end, word] for captions (ElevenLabs only; null otherwise). */
+export type Transcript = { text: string; language: string | null; segments: TranscriptSegment[]; speakers: number; words: [number, number, string][] | null };
 
 type DeepgramResponse = {
   results?: {
@@ -89,11 +90,16 @@ async function transcribeWithElevenLabs(audioUrl: string): Promise<Transcript> {
   if (!res.ok) throw new Error(`ElevenLabs ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const json = (await res.json()) as ScribeResponse;
   const segments = segmentsFromWords(json.words ?? []);
+  const words = (json.words ?? [])
+    .filter((w) => w.type === "word" && typeof w.start === "number")
+    .map((w) => [Math.round(w.start! * 100) / 100, Math.round((w.end ?? w.start!) * 100) / 100, w.text.trim()] as [number, number, string])
+    .filter((w) => w[2]);
   return {
     text: json.text ?? segments.map((s) => s.text).join(" "),
     language: json.language_code ?? null,
     segments,
     speakers: new Set(segments.map((s) => s.speaker)).size,
+    words: words.length ? words : null,
   };
 }
 
@@ -130,6 +136,7 @@ async function transcribeWithDeepgram(audioUrl: string): Promise<Transcript> {
     language: channel?.detected_language ?? null,
     segments,
     speakers: new Set(segments.map((s) => s.speaker)).size,
+    words: null,
   };
 }
 

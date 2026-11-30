@@ -1,5 +1,5 @@
 import { defineConfig } from "@trigger.dev/sdk";
-import { ffmpeg } from "@trigger.dev/build/extensions/core";
+import { additionalFiles, ffmpeg } from "@trigger.dev/build/extensions/core";
 
 /**
  * Background jobs (episode processing) run on Trigger.dev, not Netlify.
@@ -15,6 +15,7 @@ export default defineConfig({
     default: { maxAttempts: 2, minTimeoutInMs: 10_000, maxTimeoutInMs: 60_000, factor: 2 },
   },
   build: {
-    extensions: [ffmpeg()],
+    // The caption font for clips (Geist, SIL Open Font License).
+    extensions: [ffmpeg(), additionalFiles({ files: ["./assets/fonts/*.ttf"] })],
   },
 });

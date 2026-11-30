@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, RotateCcw, Scissors } from "lucide-react";
+import { ArrowLeft, RotateCcw } from "lucide-react";
 import { Badge, Card, Notice, Skeleton, buttonClass } from "@/components/ui";
 import { requireWorkspace, roleAtLeast } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { r2Config, signedDownloadUrl } from "@/lib/media/r2";
-import { clock, formatDate, formatDuration } from "@/lib/podcast-meta";
+import { formatDate, formatDuration } from "@/lib/podcast-meta";
 import { isStuck } from "@/lib/processing";
 import { deleteEpisode, retryProcessing, saveEpisode } from "../actions";
 import { EpisodeEditor, type AiDraft } from "./episode-editor";
@@ -21,6 +21,8 @@ import { feedUrl } from "@/lib/feeds/urls";
 import { SubmitButton } from "@/components/submit-button";
 import { hasFeature } from "@/lib/analytics";
 import { EpisodeStats } from "./episode-stats";
+import { ClipMaker } from "./clip-maker";
+import { allowanceFor, type ClipAllowance } from "@/lib/clips";
 
 export const metadata: Metadata = { title: "Episode" };
 
@@ -101,9 +103,10 @@ async function EpisodeContent({
       ? await youtubeVideoState(supabase, episode.shows.youtube_connection_id, episode.youtube_video_id)
       : null;
 
-  const [{ data: draft }, { data: transcript }] = await Promise.all([
+  const [{ data: draft }, { data: transcript }, { data: allowance }] = await Promise.all([
     supabase.from("episode_ai_drafts").select("titles, summary, show_notes, chapters, clip_ideas").eq("episode_id", episodeId).maybeSingle(),
     supabase.from("episode_transcripts").select("segments, language, speakers").eq("episode_id", episodeId).maybeSingle(),
+    supabase.rpc("clip_allowance", { ws: workspace.id }),
   ]);
 
   const audioUrl = episode.audio_key && r2Config() ? await signedDownloadUrl(episode.audio_key, 60 * 60 * 6) : episode.audio_url;
@@ -253,24 +256,16 @@ async function EpisodeContent({
               </Card>
             )}
 
-            {clipIdeas.length > 0 && (
+            {episode.audio_key && stage === "ready" && (
               <Card className="p-6">
-                <div className="mb-3 flex items-center gap-2">
-                  <Scissors size={18} className="text-gold-ink" aria-hidden="true" />
-                  <h3 className="text-[17px] font-bold">Moments worth clipping</h3>
-                </div>
-                <p className="mb-4 text-sm text-muted">Turning these into captioned vertical clips arrives with Clips.</p>
-                <ul className="space-y-3">
-                  {clipIdeas.map((c, i) => (
-                    <li key={i} className="rounded-xl border border-line p-3">
-                      <p className="text-sm text-muted tabular-nums">
-                        {clock(c.start)}–{clock(c.end)}
-                      </p>
-                      <p className="font-semibold">{c.hook}</p>
-                      <p className="text-sm text-slate">{c.why}</p>
-                    </li>
-                  ))}
-                </ul>
+                <ClipMaker
+                  episodeId={episode.id}
+                  ideas={clipIdeas}
+                  audioUrl={audioUrl}
+                  duration={episode.duration_seconds}
+                  allowance={allowanceFor(allowance as ClipAllowance | null, "clip")}
+                  canEdit={canEdit}
+                />
               </Card>
             )}
 

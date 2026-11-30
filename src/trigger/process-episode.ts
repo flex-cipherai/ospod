@@ -187,6 +187,7 @@ export const processEpisode = task({
       language: transcript.language,
       text: transcript.text,
       segments: transcript.segments,
+      words: transcript.words,
       speakers: transcript.speakers,
       provider: transcriptionProvider() ?? "unknown",
     });
