@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/app-shell";
-import { Card, Skeleton } from "@/components/ui";
+import { Card, Notice, Skeleton } from "@/components/ui";
 import { requireWorkspace, roleAtLeast } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { r2Config, signedDownloadUrl } from "@/lib/media/r2";
@@ -39,11 +39,11 @@ async function ClipsContent({ searchParams }: { searchParams: PageProps<"/app/cl
   const supabase = await createClient();
   const canEdit = roleAtLeast(workspace.role, "editor");
 
-  const [{ data: rows }, { data: allowance }, { data: shows }, { data: episodeRows }] = await Promise.all([
+  const [{ data: rows, error: rowsError }, { data: allowance }, { data: shows }, { data: episodeRows }] = await Promise.all([
     supabase
       .from("clips")
       .select(
-        "id, kind, title, hook, shape, status, stage, progress, error, duration_seconds, created_at, segments, trailer_episode_id, show_id, youtube_status, youtube_video_id, youtube_error, youtube_progress, video_key, audio_key, episodes(title), shows!inner(title, youtube_connection_id)",
+        "id, kind, title, hook, shape, status, stage, progress, error, duration_seconds, created_at, segments, trailer_episode_id, show_id, youtube_status, youtube_video_id, youtube_error, youtube_progress, video_key, audio_key, episodes!clips_episode_id_fkey(title), shows!inner(title, youtube_connection_id)",
       )
       .eq("workspace_id", workspace.id)
       .order("created_at", { ascending: false })
@@ -65,6 +65,7 @@ async function ClipsContent({ searchParams }: { searchParams: PageProps<"/app/cl
       .limit(200),
   ]);
 
+  if (rowsError) console.error("clips list", rowsError);
   const storage = !!r2Config();
   const clips: ClipView[] = await Promise.all(
     (rows ?? []).map(async (r) => {
@@ -111,7 +112,9 @@ async function ClipsContent({ searchParams }: { searchParams: PageProps<"/app/cl
     <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(320px,1fr)]">
       <div className="space-y-4">
         {canEdit && <NewClip key={openEpisode ?? "new"} episodes={episodes} initialEpisode={openEpisode} allowance={clipAllowance} />}
-        {clips.length === 0 ? (
+        {rowsError ? (
+          <Notice tone="error">We couldn&apos;t load your clips just now. Refresh the page to try again.</Notice>
+        ) : clips.length === 0 ? (
           <Card className="p-8">
             <h2 className="text-[22px] font-bold">No clips yet</h2>
             <p className="mt-2 max-w-xl text-[15px] text-slate">
