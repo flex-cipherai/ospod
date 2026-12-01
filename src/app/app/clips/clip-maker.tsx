@@ -1,13 +1,11 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { clsx } from "clsx";
 import { Loader2, Pause, Play, Scissors } from "lucide-react";
 import { buttonClass, inputClass } from "@/components/ui";
 import { clock } from "@/lib/podcast-meta";
-import { createClip } from "@/app/app/clips/actions";
+import { createClip } from "./actions";
 
 type Idea = { start: number; end: number; hook: string; why: string };
 type Shape = "vertical" | "square" | "wide";
@@ -33,7 +31,10 @@ export function ClipMaker({
   duration,
   allowance,
   canEdit,
+  onCreated,
 }: {
+  /** Called with the new clip's id once it has started. */
+  onCreated: (clipId: string) => void;
   episodeId: string;
   ideas: Idea[];
   audioUrl: string | null;
@@ -42,7 +43,6 @@ export function ClipMaker({
   allowance: { left: number | null; text: string };
   canEdit: boolean;
 }) {
-  const router = useRouter();
   const audio = useRef<HTMLAudioElement>(null);
   const [selected, setSelected] = useState<number | null>(ideas.length ? 0 : null);
   const [start, setStart] = useState(ideas[0] ? clock(ideas[0].start) : "0:00");
@@ -98,22 +98,11 @@ export function ClipMaker({
       if (problem || s === null || e === null) return setMessage(problem);
       const res = await createClip({ episodeId, start: s, end: e, shape, title: title || hook || "Clip", hook, captions });
       if (!res.ok) return setMessage(res.message);
-      router.push(`/app/clips?new=${res.clipId}`);
+      onCreated(res.clipId!);
     });
 
   return (
     <div>
-      <div className="mb-3 flex items-center gap-2">
-        <Scissors size={18} className="text-gold-ink" aria-hidden="true" />
-        <h3 className="text-[17px] font-bold">Make a clip</h3>
-      </div>
-      <p className="mb-4 text-sm text-muted">
-        A short captioned video for social media. {allowance.text}{" "}
-        <Link href="/app/clips" className="font-semibold text-ink underline underline-offset-2">
-          See your clips
-        </Link>
-      </p>
-
       {ideas.length > 0 && (
         <fieldset className="mb-5">
           <legend className="mb-2 text-[15px] font-semibold">Moments worth clipping</legend>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { ArrowLeft, RotateCcw, Scissors } from "lucide-react";
 import { Badge, Card, Notice, Skeleton, buttonClass } from "@/components/ui";
 import { requireWorkspace, roleAtLeast } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -21,7 +21,6 @@ import { feedUrl } from "@/lib/feeds/urls";
 import { SubmitButton } from "@/components/submit-button";
 import { hasFeature } from "@/lib/analytics";
 import { EpisodeStats } from "./episode-stats";
-import { ClipMaker } from "./clip-maker";
 import { allowanceFor, type ClipAllowance } from "@/lib/clips";
 
 export const metadata: Metadata = { title: "Episode" };
@@ -256,16 +255,27 @@ async function EpisodeContent({
               </Card>
             )}
 
-            {episode.audio_key && stage === "ready" && (
+            {episode.audio_key && stage === "ready" && episode.episode_type !== "trailer" && (
               <Card className="p-6">
-                <ClipMaker
-                  episodeId={episode.id}
-                  ideas={clipIdeas}
-                  audioUrl={audioUrl}
-                  duration={episode.duration_seconds}
-                  allowance={allowanceFor(allowance as ClipAllowance | null, "clip")}
-                  canEdit={canEdit}
-                />
+                <div className="mb-2 flex items-center gap-2">
+                  <Scissors size={18} className="text-gold-ink" aria-hidden="true" />
+                  <h3 className="text-[17px] font-bold">Clips</h3>
+                </div>
+                <p className="mb-4 text-sm text-slate">
+                  {clipIdeas.length > 0
+                    ? `Ospod found ${clipIdeas.length} moment${clipIdeas.length === 1 ? "" : "s"} in this episode that would work as short social clips.`
+                    : "Turn any part of this episode into a short captioned video for social media."}{" "}
+                  {allowanceFor(allowance as ClipAllowance | null, "clip").text}
+                </p>
+                {canEdit ? (
+                  <Link href={`/app/clips?episode=${episode.id}`} className={buttonClass({ variant: "gold", size: "sm" })}>
+                    <Scissors size={16} aria-hidden="true" /> Make a clip
+                  </Link>
+                ) : (
+                  <Link href="/app/clips" className={buttonClass({ variant: "secondary", size: "sm" })}>
+                    See clips
+                  </Link>
+                )}
               </Card>
             )}
 

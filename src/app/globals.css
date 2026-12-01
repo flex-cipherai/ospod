@@ -64,6 +64,16 @@
   }
 }
 
+/* Moving shine on the clip progress bar (app/app/clips/clip-progress.tsx). */
+@keyframes clip-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
 /* Every button visibly reacts when pressed. */
 @layer base {
   button:not(:disabled),

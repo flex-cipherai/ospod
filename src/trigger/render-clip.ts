@@ -91,11 +91,19 @@ export const renderClip = task({
 
     let lastWrite = 0;
     const setProgress = async (pct: number, force = false) => {
-      if (!force && Date.now() - lastWrite < 2500) return;
+      if (!force && Date.now() - lastWrite < 1500) return;
       lastWrite = Date.now();
       await db.from("clips").update({ progress: Math.max(1, Math.min(99, Math.round(pct))) }).eq("id", clipId);
     };
-    await db.from("clips").update({ status: "rendering", progress: 1, error: null }).eq("id", clipId);
+    // Which step we're on, shown on the Clips page while the clip is made.
+    const setStage = (stage: "reading" | "picking" | "rendering" | "saving", pct: number) => {
+      lastWrite = Date.now();
+      return db.from("clips").update({ stage, progress: pct }).eq("id", clipId);
+    };
+    await db
+      .from("clips")
+      .update({ status: "rendering", stage: "reading", progress: 3, error: null, started_at: new Date().toISOString() })
+      .eq("id", clipId);
 
     const dir = await mkdtemp(path.join(tmpdir(), "ospod-clip-"));
     const fonts = fontsDir();
@@ -147,7 +155,7 @@ export const renderClip = task({
         }).filter((e) => e.words.length > 0);
         if (episodes.length === 0) throw new FriendlyError("Trailers are made from your episodes' transcripts, and none are ready yet.");
 
-        await setProgress(5, true);
+        await setStage("picking", 5);
         const picked = await pickTrailerMoments(
           { title: show.title, description: show.description, language: show.language },
           episodes.map((e) => ({ title: e.title, duration: e.duration, lines: sentenceLines(e.words).slice(0, 40_000) })),
@@ -202,7 +210,8 @@ export const renderClip = task({
         path.join(dir, "captions.ass"),
         buildAss({ shape, mode, duration, words, captions: clip.captions, hook, showTitle: mode === "audio" ? show.title : null }),
       );
-      const from = clip.kind === "trailer" ? 20 : 5;
+      const from = clip.kind === "trailer" ? 20 : 8;
+      await setStage("rendering", from);
       await ffmpeg(
         clipArgs({ mode, shape, media, start, duration, art, assFile: "captions.ass", fontsDir: fonts, output: "clip.mp4" }),
         dir,
@@ -210,6 +219,7 @@ export const renderClip = task({
         (f) => void setProgress(from + f * (95 - from)),
       );
 
+      await setStage("saving", 96);
       const output = path.join(dir, "clip.mp4");
       const { size } = await stat(output);
       await putObject(`${base}.mp4`, createReadStream(output), "video/mp4", size);
@@ -218,6 +228,7 @@ export const renderClip = task({
         .from("clips")
         .update({
           status: "ready",
+          stage: null,
           progress: 100,
           video_key: `${base}.mp4`,
           video_bytes: size,
@@ -240,7 +251,7 @@ export const renderClip = task({
       error instanceof FriendlyError ? error.message : "Something went wrong making this clip. Try again, and contact us if it keeps happening.";
     await createServiceClient()
       .from("clips")
-      .update({ status: "failed", error: message, finished_at: new Date().toISOString() })
+      .update({ status: "failed", stage: null, error: message, finished_at: new Date().toISOString() })
       .eq("id", payload.clipId);
   },
 });

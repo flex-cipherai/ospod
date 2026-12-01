@@ -9,6 +9,7 @@ import { Badge, Card, buttonClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { clock } from "@/lib/podcast-meta";
 import { deleteClip, saveTrailerAsEpisode, sendClipToYouTube } from "./actions";
+import { ClipProgress } from "./clip-progress";
 
 export type ClipView = {
   id: string;
@@ -17,6 +18,7 @@ export type ClipView = {
   hook: string | null;
   shape: "vertical" | "square" | "wide";
   status: "queued" | "rendering" | "ready" | "failed";
+  stage: "starting" | "reading" | "picking" | "rendering" | "saving" | null;
   progress: number;
   error: string | null;
   duration_seconds: number | null;
@@ -59,18 +61,24 @@ export function ClipCard({ clip, canEdit, highlight }: { clip: ClipView; canEdit
         {clip.status === "ready" && clip.videoUrl ? (
           <video src={clip.videoUrl} controls preload="metadata" playsInline className={clsx("w-full bg-ink object-contain", ASPECT[clip.shape])} />
         ) : (
-          <div className={clsx("flex w-full flex-col items-center justify-center gap-3 p-6 text-center text-white", ASPECT[clip.shape], "max-h-[260px]")}>
+          <div
+            className={clsx(
+              "flex w-full flex-col items-center justify-center gap-3 p-6 text-center text-white",
+              working ? "min-h-[300px]" : [ASPECT[clip.shape], "max-h-[260px]"],
+            )}
+          >
             {working ? (
-              <>
-                <Loader2 size={28} className="animate-spin text-gold" aria-hidden="true" />
-                <p className="font-semibold">
-                  {clip.status === "queued" ? "Waiting to start…" : clip.kind === "trailer" && clip.progress < 20 ? "Picking the best moments…" : "Making your clip…"}
-                </p>
-                <div className="h-2 w-3/4 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuenow={clip.progress} aria-valuemin={0} aria-valuemax={100} aria-label="Progress">
-                  <div className="h-full rounded-full bg-gold transition-[width] duration-500" style={{ width: `${Math.max(3, clip.progress)}%` }} />
-                </div>
-                <p className="text-sm text-mist">{clip.progress}%</p>
-              </>
+              <ClipProgress
+                kind={clip.kind}
+                status={clip.status as "queued" | "rendering"}
+                stage={clip.stage}
+                progress={clip.progress}
+                createdAt={clip.created_at}
+              />
+            ) : clip.status === "ready" ? (
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <Loader2 size={16} className="animate-spin text-gold" aria-hidden="true" /> Done! Loading your clip…
+              </p>
             ) : (
               <p className="text-sm text-mist">{clip.status === "failed" ? "This one didn't work." : "Preview unavailable."}</p>
             )}

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { tasks } from "@trigger.dev/sdk";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/auth";
-import { copyObject, deleteObjects, mediaKeys, objectSize } from "@/lib/media/r2";
+import { copyObject, deleteObjects, mediaKeys, objectSize, r2Config, signedDownloadUrl } from "@/lib/media/r2";
 import { accessTokenFrom, createUploadSession, youtubeTitle, YouTubeError } from "@/lib/youtube";
 import { feedUrl } from "@/lib/feeds/urls";
 import type { renderClip } from "@/trigger/render-clip";
@@ -190,4 +190,60 @@ export async function saveTrailerAsEpisode(clipId: string) {
   await supabase.rpc("link_trailer_episode", { p_clip: clipId, p_episode: episode.id });
   revalidatePath("/app/clips");
   redirect(`/app/shows/${clip.show_id}/episodes/${episode.id}`);
+}
+
+export type ClipStatus = {
+  id: string;
+  status: "queued" | "rendering" | "ready" | "failed";
+  stage: "starting" | "reading" | "picking" | "rendering" | "saving" | null;
+  progress: number;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  youtube_status: "uploading" | "live" | "failed" | null;
+  youtube_progress: number | null;
+};
+
+/** Light check of clips still being made, for the live progress on the Clips page. */
+export async function clipStatuses(ids: string[]): Promise<ClipStatus[]> {
+  const workspace = await requireWorkspace("viewer");
+  const clean = ids.filter((id) => UUID.test(id)).slice(0, 50);
+  if (clean.length === 0) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("clips")
+    .select("id, status, stage, progress, error, created_at, started_at, youtube_status, youtube_progress")
+    .eq("workspace_id", workspace.id)
+    .in("id", clean);
+  return (data ?? []) as ClipStatus[];
+}
+
+export type ClipSource = {
+  episodeId: string;
+  title: string;
+  ideas: { start: number; end: number; hook: string; why: string }[];
+  audioUrl: string | null;
+  duration: number | null;
+};
+
+/** What the clip maker needs for one episode: Ospod's suggested moments and the audio to preview. */
+export async function clipSource(episodeId: string): Promise<ClipSource | null> {
+  const workspace = await requireWorkspace("editor");
+  if (!UUID.test(episodeId)) return null;
+  const supabase = await createClient();
+  const { data: ep } = await supabase
+    .from("episodes")
+    .select("id, title, audio_key, duration_seconds, shows!inner(workspace_id)")
+    .eq("id", episodeId)
+    .eq("shows.workspace_id", workspace.id)
+    .maybeSingle();
+  if (!ep?.audio_key) return null;
+  const { data: draft } = await supabase.from("episode_ai_drafts").select("clip_ideas").eq("episode_id", episodeId).maybeSingle();
+  return {
+    episodeId: ep.id,
+    title: ep.title,
+    ideas: ((draft?.clip_ideas ?? []) as ClipSource["ideas"]).filter((c) => c.end > c.start),
+    audioUrl: r2Config() ? await signedDownloadUrl(ep.audio_key, 60 * 60 * 6) : null,
+    duration: ep.duration_seconds,
+  };
 }
